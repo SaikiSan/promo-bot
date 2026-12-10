@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Promo.Contracts</RootNamespace>
+    <AssemblyName>Promo.Contracts</AssemblyName>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,130 @@
+# Local stack: infrastructure (Postgres, RabbitMQ, Evolution API) + .NET services.
+#
+#   cp .env.example .env    # and fill in
+#   docker compose up -d --build
+#
+# Only the infrastructure:  docker compose up -d postgres rabbitmq evolution-api
+#
+# ASPNETCORE_ENVIRONMENT defaults to Development on purpose: migrations are applied on startup
+# only in Development (Program.cs -> InitializeDatabaseAsync), as in viblue_new.
+
+name: promo-bot
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: promo_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-promo}
+      EVOLUTION_DB: ${EVOLUTION_DB:-evolution}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    container_name: promo_rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.7
+    container_name: promo_evolution_api
+    restart: unless-stopped
+    environment:
+      SERVER_URL: http://localhost:${EVOLUTION_PORT:-8080}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?set in .env}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${EVOLUTION_DB:-evolution}?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: promo_bot
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      LOG_LEVEL: ERROR,WARN,INFO
+    ports:
+      - "${EVOLUTION_PORT:-8080}:8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  collector-ml:
+    build:
+      context: .
+      dockerfile: src/Promo.Collector.MercadoLivre.Api/Dockerfile
+    container_name: promo_collector_ml
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__PromoDb: Host=postgres;Port=5432;Database=${POSTGRES_DB:-promo};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: "5672"
+      RabbitMq__Username: ${RABBITMQ_USER}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      MercadoLivre__ClientId: ${ML_CLIENT_ID:-}
+      MercadoLivre__ClientSecret: ${ML_CLIENT_SECRET:-}
+      MercadoLivre__RedirectUri: ${ML_REDIRECT_URI:-}
+      MercadoLivre__RefreshToken: ${ML_REFRESH_TOKEN:-}
+    ports:
+      - "${COLLECTOR_ML_PORT:-5101}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  publisher-whatsapp:
+    build:
+      context: .
+      dockerfile: src/Promo.Publisher.WhatsApp.Api/Dockerfile
+    container_name: promo_publisher_whatsapp
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__PromoDb: Host=postgres;Port=5432;Database=${POSTGRES_DB:-promo};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: "5672"
+      RabbitMq__Username: ${RABBITMQ_USER}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      Evolution__BaseUrl: http://evolution-api:8080/
+      Evolution__ApiKey: ${EVOLUTION_API_KEY}
+      Evolution__Instance: ${EVOLUTION_INSTANCE:-promo-bot}
+      Evolution__GroupJid: ${WHATSAPP_GROUP_JID:-}
+      TZ: America/Sao_Paulo
+    ports:
+      - "${PUBLISHER_WHATSAPP_PORT:-5102}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      evolution-api:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  evolution_instances:

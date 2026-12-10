@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Promo Bot · Autorização</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2430; --muted:#5d6878; --ok:#1a7f37; --err:#c62828; --border:#d9dee5; --code:#eef1f5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12161c; --card:#1b2129; --text:#e6e9ee; --muted:#9aa4b2; --ok:#4cc06a; --err:#ef6b6b; --border:#2c3440; --code:#232b35; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:640px; margin:40px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:24px; }
+  h1 { font-size:1.3rem; margin:0 0 12px; }
+  p { margin:8px 0; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .ok { color:var(--ok); font-weight:600; }
+  .err { color:var(--err); font-weight:600; }
+  code, pre { background:var(--code); border-radius:6px; font-family:ui-monospace, monospace; font-size:.85rem; }
+  code { padding:2px 6px; word-break:break-all; }
+  pre { padding:12px; overflow-x:auto; white-space:pre-wrap; word-break:break-all; }
+  label { display:block; margin-top:16px; font-size:.9rem; color:var(--muted); }
+  input { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font:inherit; }
+  button { margin-top:12px; margin-right:8px; padding:8px 14px; border:0; border-radius:6px; background:#2d6cdf; color:#fff; font:inherit; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--text); border:1px solid var(--border); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Autorização do Mercado Livre</h1>
+    <p id="status">Lendo o código…</p>
+
+    <div id="manual" hidden>
+      <p>Código recebido:</p>
+      <p><code id="code"></code></p>
+      <p class="muted">O código vale poucos minutos e só pode ser usado uma vez.</p>
+
+      <label for="api">Endereço do coletor</label>
+      <input id="api" type="url" value="http://localhost:5101">
+      <button id="retry">Enviar ao coletor</button>
+      <button id="copy" class="secondary">Copiar comando curl</button>
+
+      <p class="muted" style="margin-top:16px">Se o navegador bloquear a chamada para o localhost, rode no terminal:</p>
+      <pre id="curl"></pre>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code");
+  const error = params.get("error_description") || params.get("error");
+  const $ = (id) => document.getElementById(id);
+  const status = $("status");
+  const api = $("api");
+
+  try { const saved = localStorage.getItem("promo-bot-api"); if (saved) api.value = saved; } catch {}
+
+  const setStatus = (text, cls) => { status.textContent = text; status.className = cls || ""; };
+  const curl = () =>
+    `curl -X POST ${api.value.replace(/\/+$/, "")}/auth/mercadolivre/code \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({ code })}'`;
+
+  if (error) { setStatus(`O Mercado Livre recusou a autorização: ${error}`, "err"); return; }
+  if (!code) { setStatus("Nenhum código na URL. Comece pelo /auth/mercadolivre/login do coletor.", "err"); return; }
+
+  $("code").textContent = code;
+  $("manual").hidden = false;
+  $("curl").textContent = curl();
+  api.addEventListener("input", () => {
+    $("curl").textContent = curl();
+    try { localStorage.setItem("promo-bot-api", api.value); } catch {}
+  });
+
+  async function send() {
+    setStatus("Enviando o código ao coletor…");
+    try {
+      const response = await fetch(`${api.value.replace(/\/+$/, "")}/auth/mercadolivre/code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+        targetAddressSpace: "local"
+      });
+      const body = await response.json().catch(() => null);
+      if (response.ok) {
+        setStatus("Pronto! O coletor está autorizado. Pode fechar esta página.", "ok");
+        return;
+      }
+      const errors = body?.errors ? Object.values(body.errors).flat().join("; ") : "";
+      const detail = errors || body?.message || `HTTP ${response.status}`;
+      setStatus(`O coletor recusou o código: ${detail}`, "err");
+    } catch {
+      setStatus("Não consegui falar com o coletor. Ele está rodando? Libere o acesso à rede local se o navegador pedir, ou use o curl abaixo.", "err");
+    }
+  }
+
+  $("retry").addEventListener("click", send);
+  $("copy").addEventListener("click", () => navigator.clipboard?.writeText(curl()));
+  send();
+})();
+</script>
+</body>
+</html>

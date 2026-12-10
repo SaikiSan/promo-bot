@@ -1,0 +1,10 @@
+global using Ardalis.Result;
+global using FluentValidation;
+global using MediatR;
+global using Promo.Publisher.WhatsApp.Application.Common.Interfaces;
+global using Promo.Publisher.WhatsApp.Application.Common.Messaging;
+global using Promo.Publisher.WhatsApp.Application.Common.Models;
+global using Promo.Publisher.WhatsApp.Application.Features._Shared.Handlers;
+global using Promo.Publisher.WhatsApp.Application.Features._Shared.Queries;
+global using Promo.Publisher.WhatsApp.Application.Features._Shared.Validators;
+global using Promo.Publisher.WhatsApp.Domain._Shared;

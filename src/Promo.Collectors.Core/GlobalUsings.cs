@@ -1,0 +1,12 @@
+global using Ardalis.Result;
+global using FluentValidation;
+global using MediatR;
+global using Promo.Collectors.Core.Application.Common.Interfaces;
+global using Promo.Collectors.Core.Application.Common.Messaging;
+global using Promo.Collectors.Core.Application.Features._Shared.Handlers;
+global using Promo.Collectors.Core.Domain._Shared;
+global using Promo.Collectors.Core.Domain.Promotions;
+global using Promo.Collectors.Core.Domain.Products;
+global using Promo.Collectors.Core.Application.Common.Models;
+global using Promo.Collectors.Core.Application.Features._Shared.Queries;
+global using Promo.Collectors.Core.Application.Features._Shared.Validators;
