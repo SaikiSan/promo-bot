@@ -63,7 +63,7 @@ A sessão fica salva no volume `evolution_instances`, então não é preciso ler
 A API do Mercado Livre exige token OAuth em todos os endpoints.
 
 1. Crie um app em https://developers.mercadolivre.com.br → **Minhas aplicações**.
-2. Cadastre a redirect URI. O portal exige `https`, então o repositório traz uma página de callback em `docs/callback.html`, publicada pelo GitHub Pages (Settings → Pages → branch `main`, pasta `/docs`): `https://lucas-frizzi.github.io/promo-bot/callback`. A página recebe o `code` e o envia sozinha para `POST http://localhost:5101/auth/mercadolivre/code`. A API libera CORS só para a origem da redirect URI configurada. Se o navegador bloquear a chamada ao localhost, a página mostra um `curl` pronto para colar no terminal.
+2. Cadastre a redirect URI. O portal exige `https`, então o repositório traz uma página de callback em `docs/callback.html`, publicada pelo GitHub Pages (Settings → Pages → branch `main`, pasta `/docs`): `https://saikisan.github.io/promo-bot/callback`. A página recebe o `code` e o envia sozinha para `POST http://localhost:5101/auth/mercadolivre/code`. A API libera CORS só para a origem da redirect URI configurada. Se o navegador bloquear a chamada ao localhost, a página mostra um `curl` pronto para colar no terminal.
    - Se o portal aceitar `http`, dá para usar direto `http://localhost:5101/auth/mercadolivre/callback`, que troca o código sem passar por página externa.
 3. Preencha `ML_CLIENT_ID`, `ML_CLIENT_SECRET` e `ML_REDIRECT_URI` no `.env` e rode `docker compose up -d collector-ml`.
 4. Abra **http://localhost:5101/auth/mercadolivre/login** e autorize.
